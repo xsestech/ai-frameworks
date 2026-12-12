@@ -1,14 +1,16 @@
 from typing import Protocol, Self
 
 import numpy as np
-from sklearn import neighbors
+from sklearn import linear_model, neighbors
 
 from .config import (
     KNNConfig,
+    LinearConfig,
     ModelConfig,
     Task,
 )
 from .models.knn import KNearestNeighbors
+from .models.linear import LinearRegression, LogisticRegression
 
 
 class Estimator(Protocol):
@@ -26,6 +28,10 @@ class ModelFactory:
         match config:
             case KNNConfig():
                 return KNearestNeighbors(self.task, config)
+            case LinearConfig() if self.task == Task.CLASSIFICATION:
+                return LogisticRegression(config.inverse_penalty)
+            case LinearConfig():
+                return LinearRegression(config.ridge)
             case _:
                 raise TypeError(config)
 
@@ -37,5 +43,15 @@ class ModelFactory:
                 n_neighbors=config.k,
                 weights="distance" if config.distance_weights else "uniform",
                 p=config.p,
+            )
+        if isinstance(config, LinearConfig):
+            if binary:
+                return linear_model.LogisticRegression(
+                    C=config.inverse_penalty, max_iter=3000, tol=1e-8, random_state=self.seed
+                )
+            return (
+                linear_model.Ridge(alpha=config.ridge)
+                if config.ridge
+                else linear_model.LinearRegression()
             )
         raise TypeError(config)

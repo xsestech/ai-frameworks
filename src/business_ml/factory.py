@@ -1,15 +1,17 @@
 from typing import Protocol, Self
 
 import numpy as np
-from sklearn import linear_model, neighbors, tree
+from sklearn import ensemble, linear_model, neighbors, tree
 
 from .config import (
+    ForestConfig,
     KNNConfig,
     LinearConfig,
     ModelConfig,
     Task,
     TreeConfig,
 )
+from .models.forest import RandomForest
 from .models.knn import KNearestNeighbors
 from .models.linear import LinearRegression, LogisticRegression
 from .models.tree import DecisionTree
@@ -34,6 +36,8 @@ class ModelFactory:
                 return LogisticRegression(config.inverse_penalty)
             case LinearConfig():
                 return LinearRegression(config.ridge)
+            case ForestConfig():
+                return RandomForest(self.task, config, self.seed)
             case TreeConfig():
                 return DecisionTree(self.task, config)
             case _:
@@ -63,5 +67,8 @@ class ModelFactory:
         options = dict(
             max_depth=config.depth, min_samples_leaf=config.leaf_size, random_state=self.seed
         )
+        if isinstance(config, ForestConfig):
+            model = ensemble.RandomForestClassifier if binary else ensemble.RandomForestRegressor
+            return model(n_estimators=config.trees, max_features=config.max_features, **options)
         model = tree.DecisionTreeClassifier if binary else tree.DecisionTreeRegressor
         return model(**options)

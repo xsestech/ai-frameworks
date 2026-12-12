@@ -1,6 +1,7 @@
 from .config import (
     Family,
     Features,
+    ForestConfig,
     KNNConfig,
     LinearConfig,
     ModelConfig,
@@ -48,4 +49,15 @@ def candidates(family: Family, task: Task) -> list[ModelConfig]:
                 TreeConfig(depth=depth, leaf_size=5),
                 TreeConfig(features=enriched, depth=depth, leaf_size=5),
                 TreeConfig(features=enriched, depth=depth + 2, leaf_size=10),
+            ]
+        case Family.FOREST:
+            width = "sqrt" if binary else 1.0
+            depth = 5 if binary else 8
+            return [
+                ForestConfig(max_features=width),
+                ForestConfig(max_features=width, depth=depth, leaf_size=4),
+                ForestConfig(features=enriched, max_features=width, depth=depth, leaf_size=4),
+                ForestConfig(
+                    features=enriched, max_features=0.75, depth=depth, leaf_size=4, trees=60
+                ),
             ]

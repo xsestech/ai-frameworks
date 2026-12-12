@@ -1,16 +1,18 @@
 from typing import Protocol, Self
 
 import numpy as np
-from sklearn import linear_model, neighbors
+from sklearn import linear_model, neighbors, tree
 
 from .config import (
     KNNConfig,
     LinearConfig,
     ModelConfig,
     Task,
+    TreeConfig,
 )
 from .models.knn import KNearestNeighbors
 from .models.linear import LinearRegression, LogisticRegression
+from .models.tree import DecisionTree
 
 
 class Estimator(Protocol):
@@ -32,6 +34,8 @@ class ModelFactory:
                 return LogisticRegression(config.inverse_penalty)
             case LinearConfig():
                 return LinearRegression(config.ridge)
+            case TreeConfig():
+                return DecisionTree(self.task, config)
             case _:
                 raise TypeError(config)
 
@@ -54,4 +58,10 @@ class ModelFactory:
                 if config.ridge
                 else linear_model.LinearRegression()
             )
-        raise TypeError(config)
+        if not isinstance(config, TreeConfig):
+            raise TypeError(config)
+        options = dict(
+            max_depth=config.depth, min_samples_leaf=config.leaf_size, random_state=self.seed
+        )
+        model = tree.DecisionTreeClassifier if binary else tree.DecisionTreeRegressor
+        return model(**options)

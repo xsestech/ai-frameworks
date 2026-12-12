@@ -5,11 +5,13 @@ from .config import (
     LinearConfig,
     ModelConfig,
     Task,
+    TreeConfig,
 )
 
 
 def candidates(family: Family, task: Task) -> list[ModelConfig]:
     binary = task == Task.CLASSIFICATION
+    enriched = Features.SHARES if binary else Features.SUMMARY
     match family:
         case Family.KNN:
             transformed = Features.LOG if binary else Features.LEVEL
@@ -37,4 +39,13 @@ def candidates(family: Family, task: Task) -> list[ModelConfig]:
                 LinearConfig(features=Features.SUMMARY),
                 LinearConfig(features=Features.SUMMARY, ridge=1000),
                 LinearConfig(features=Features.SUMMARY, ridge=10000),
+            ]
+        case Family.TREE:
+            depth = 3 if binary else 6
+            return [
+                TreeConfig(),
+                TreeConfig(depth=depth),
+                TreeConfig(depth=depth, leaf_size=5),
+                TreeConfig(features=enriched, depth=depth, leaf_size=5),
+                TreeConfig(features=enriched, depth=depth + 2, leaf_size=10),
             ]

@@ -1,7 +1,10 @@
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap
 
 from .data import Sample
+from .experiment import VARIANTS
 
 
 def plot_training(customers: Sample, sales: Sample) -> None:
@@ -25,4 +28,29 @@ def plot_training(customers: Sample, sales: Sample) -> None:
     volume.set(xlabel="Неделя", ylabel="Средние продажи на товар, шт.")
     for axis in (spend, volume):
         axis.spines[["top", "right"]].set_visible(False)
+    plt.show()
+
+
+def plot_comparison(classification: pd.DataFrame, regression: pd.DataFrame) -> None:
+    figure, axes = plt.subplots(1, 2, figsize=(11, 3.4), layout="constrained")
+    palette = LinearSegmentedColormap.from_list("scores", ["#edf3f7", "#97d4c3", "#105c62"])
+    for axis, frame, metric, title in zip(
+        axes,
+        [classification, regression],
+        ["F1-macro", "MAE"],
+        ["F1-macro · чем выше, тем лучше", "MAE, шт. · чем ниже, тем лучше"],
+        strict=True,
+    ):
+        scores = frame[metric].unstack(sort=False)[VARIANTS]
+        values = scores.to_numpy()
+        intensity = values if metric == "F1-macro" else -values
+        image = axis.imshow(intensity, cmap=palette, aspect="auto")
+        for (row, column), value in np.ndenumerate(values):
+            color = "white" if image.norm(intensity[row, column]) > 0.73 else "#102b36"
+            axis.text(column, row, f"{value:.4f}", ha="center", va="center", color=color)
+        axis.set_xticks(range(4), [name.replace(" · ", "\n") for name in VARIANTS])
+        axis.set_yticks(range(len(scores)), scores.index if axis is axes[0] else [])
+        axis.tick_params(length=0, pad=6)
+        axis.spines[:].set_visible(False)
+        axis.set_title(title, fontsize=11, pad=12)
     plt.show()

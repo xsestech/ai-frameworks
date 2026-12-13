@@ -161,3 +161,13 @@ class Experiment:
 
 def result_path(family: Family, task: Task) -> Path:
     return ROOT / "results" / f"{family.name.lower()}_{task.value}.csv"
+
+
+def collect(task: Task) -> pd.DataFrame:
+    frames = {}
+    for family in Family:
+        frame = pd.read_csv(result_path(family, task), index_col="Вариант")
+        if frame.index.tolist() != VARIANTS:
+            raise ValueError(f"Неполные результаты для {family.value}")
+        frames[family.value] = frame
+    return pd.concat(frames, names=["Модель", "Вариант"])

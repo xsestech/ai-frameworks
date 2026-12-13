@@ -8,25 +8,24 @@ from .experiment import VARIANTS
 
 
 def plot_training(customers: Sample, sales: Sample) -> None:
-    figure, (spend, volume) = plt.subplots(1, 2, figsize=(10, 3.2), layout="constrained")
-    labels = ["Свежие", "Молочное", "Бакалея", "Заморозка", "Хозтовары", "Деликатесы"]
-    for channel, name, color in [(0, "HoReCa", "#205c83"), (1, "Розница", "#cc6523")]:
-        medians = np.median(customers.x[customers.y == channel], axis=0)
-        spend.barh(
-            np.arange(len(labels)) + 0.18 * (channel * 2 - 1),
-            medians,
-            0.35,
-            label=name,
-            color=color,
-        )
-    spend.set_yticks(range(len(labels)), labels)
-    spend.set_xlabel("Медиана годовых расходов, ден. ед.")
-    spend.legend(frameon=False)
+    figure, (repeat, volume) = plt.subplots(1, 2, figsize=(10, 3.2), layout="constrained")
+    boundaries = [0, 30, 60, 90, 180, 275]
+    labels = ["1–30", "31–60", "61–90", "91–180", "181–274"]
+    recency = customers.x[:, 0]
+    rates = [
+        100 * customers.y[(recency > left) & (recency <= right)].mean()
+        for left, right in zip(boundaries[:-1], boundaries[1:], strict=True)
+    ]
+    bars = repeat.bar(labels, rates, color="#205c83", width=0.7)
+    repeat.bar_label(bars, fmt="%.1f%%", padding=3)
+    repeat.set(
+        xlabel="Дней с последней покупки", ylabel="Купили снова за 90 дней, %", ylim=(0, 100)
+    )
     weeks = np.unique(sales.ids)
     averages = [sales.y[sales.ids == week].mean() for week in weeks]
     volume.plot(weeks, averages, color="#157664", linewidth=2)
     volume.set(xlabel="Неделя", ylabel="Средние продажи на товар, шт.")
-    for axis in (spend, volume):
+    for axis in (repeat, volume):
         axis.spines[["top", "right"]].set_visible(False)
     plt.show()
 

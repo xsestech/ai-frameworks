@@ -1,7 +1,7 @@
 [project]
 name = "business-ml"
 version = "0.1.0"
-description = "Исследование алгоритмов классификации и регрессии на данных оптовой торговли и продаж"
+description = "Исследование алгоритмов классификации и регрессии на данных интернет-магазина и недельных продаж"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "ipykernel>=6.30,<7",
@@ -15,6 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+retail = ["python-calamine>=0.3,<0.7"]
 lab = ["jupyterlab>=4.4,<5"]
 
 [dependency-groups]

@@ -1,16 +1,72 @@
 import numpy as np
+import pandas as pd
 
 from business_ml.config import Features, StudyConfig
-from business_ml.data import FeatureBuilder, load_customers, load_sales, sales_windows
+from business_ml.data import (
+    FeatureBuilder,
+    load_customers,
+    load_sales,
+    purchase_sample,
+    sales_windows,
+)
+from business_ml.retail import aggregate_orders
 
 
-def test_customers_stay_in_one_partition():
+def test_customer_snapshots_and_validation_folds():
     data = load_customers(StudyConfig())
-    assert len(data.train.y) + len(data.test.y) == 440
-    assert not np.intersect1d(data.train.ids, data.test.ids).size
+    for sample, size, positives in [(data.train, 3299, 1924), (data.test, 3314, 1859)]:
+        assert len(np.unique(sample.ids)) == len(sample.ids) == size
+        assert sample.y.sum() == positives
+        assert sample.x.shape == (size, 6)
+        assert np.isfinite(sample.x).all()
+        assert (sample.x[:, 0] <= sample.x[:, 1]).all()
     for train, valid in data.folds:
-        assert not np.intersect1d(train, valid).size
+        assert not np.intersect1d(data.train.ids[train], data.train.ids[valid]).size
         assert set(data.train.y[valid]) == {0, 1}
+
+
+def test_purchases_in_forecast_window_only_change_labels():
+    orders = pd.DataFrame(
+        {
+            "customer": [1, 2, 3, 4, 1, 2, 3, 5],
+            "date": pd.to_datetime(
+                [
+                    "2010-08-31",
+                    "2010-07-01",
+                    "2009-12-01",
+                    "2009-11-30",
+                    "2010-09-01",
+                    "2010-11-29",
+                    "2010-11-30",
+                    "2010-10-10",
+                ]
+            ),
+            "amount": [10, 20, 30, 40, 1000, 900, 800, 700],
+            "units": 1,
+            "products": 1,
+        }
+    )
+    sample = purchase_sample(orders, 2010, 90)
+    before = purchase_sample(orders.iloc[:4], 2010, 90)
+    np.testing.assert_array_equal(sample.ids, [1, 2, 3])
+    np.testing.assert_array_equal(sample.x, before.x)
+    np.testing.assert_array_equal(sample.y, [1, 1, 0])
+    np.testing.assert_array_equal(before.y, [0, 0, 0])
+
+
+def test_aggregate_valid_items_by_invoice():
+    lines = pd.DataFrame(
+        {
+            "Customer ID": [1, 1, 1, 1, None, 1, 1],
+            "Invoice": ["10", "10", "C11", "12", "13", "14", "15"],
+            "InvoiceDate": pd.Timestamp("2010-03-01"),
+            "StockCode": ["12345", "12346B", "12345", "POST", "12345", "12345", "12345"],
+            "Price": [2, 3, 4, 5, 6, 0, 7],
+            "Quantity": [3, 1, 1, 1, 1, 1, -1],
+        }
+    )
+    orders = aggregate_orders(lines)
+    assert orders[["amount", "units", "products"]].values.tolist() == [[9, 4, 2]]
 
 
 def test_sales_use_past_of_same_product_only():

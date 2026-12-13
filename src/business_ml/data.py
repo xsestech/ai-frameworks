@@ -3,13 +3,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import StratifiedKFold, TimeSeriesSplit, train_test_split
+from sklearn.model_selection import StratifiedKFold, TimeSeriesSplit
 from sklearn.preprocessing import StandardScaler
 
 from .config import Features, StudyConfig, Task
+from .retail import ORDERS
 
 ROOT = Path(__file__).resolve().parents[2]
-SPENDING = ["Fresh", "Milk", "Grocery", "Frozen", "Detergents_Paper", "Delicassen"]
 
 
 @dataclass(frozen=True)
@@ -30,24 +30,36 @@ class Dataset:
     folds: tuple[tuple[np.ndarray, np.ndarray], ...]
 
 
+def purchase_sample(orders: pd.DataFrame, year: int, horizon: int) -> Sample:
+    cutoff = pd.Timestamp(year, 9, 1)
+    start = pd.Timestamp(year - 1, 12, 1)
+    end = cutoff + pd.Timedelta(days=horizon)
+    history = orders[orders.date.between(start, cutoff, inclusive="left")]
+    future = orders.loc[orders.date.between(cutoff, end, inclusive="left"), "customer"]
+    clients = history.groupby("customer").agg(
+        last=("date", "max"),
+        first=("date", "min"),
+        orders=("date", "size"),
+        spending=("amount", "sum"),
+        units=("units", "sum"),
+        products=("products", "sum"),
+    )
+    clients["recency"] = (cutoff - clients["last"]).dt.days
+    clients["tenure"] = (cutoff - clients["first"]).dt.days
+    features = clients[["recency", "tenure", "orders", "spending", "units", "products"]]
+    return Sample(
+        features.to_numpy(dtype=float),
+        clients.index.isin(future).astype(int),
+        clients.index.to_numpy(),
+    )
+
+
 def load_customers(config: StudyConfig) -> Dataset:
-    frame = pd.read_csv(ROOT / "data/classification/wholesale_customers.csv")
-    sample = Sample(
-        frame[SPENDING].to_numpy(dtype=float),
-        (frame["Channel"] == 2).to_numpy(dtype=int),
-        frame.index.to_numpy(),
-    )
-    train_ids, test_ids = train_test_split(
-        sample.ids,
-        test_size=config.customer_test_size,
-        random_state=config.seed,
-        stratify=sample.y,
-    )
-    train = sample.take(train_ids)
+    orders = pd.read_csv(ORDERS, parse_dates=["date"])
+    train = purchase_sample(orders, 2010, config.repeat_days)
+    test = purchase_sample(orders, 2011, config.repeat_days)
     cv = StratifiedKFold(config.customer_folds, shuffle=True, random_state=config.seed)
-    return Dataset(
-        Task.CLASSIFICATION, train, sample.take(test_ids), tuple(cv.split(train.x, train.y))
-    )
+    return Dataset(Task.CLASSIFICATION, train, test, tuple(cv.split(train.x, train.y)))
 
 
 def sales_windows(sales: np.ndarray, history: int) -> Sample:
@@ -82,9 +94,9 @@ class FeatureBuilder:
         match self.mode:
             case Features.LOG:
                 return np.log1p(x)
-            case Features.SHARES:
-                total = x.sum(axis=1, keepdims=True)
-                return np.column_stack((x, x / np.maximum(total, 1)))
+            case Features.BASKET:
+                orders, spending = x[:, 2], x[:, 3]
+                return np.column_stack((x, spending / orders))
             case Features.LEVEL | Features.SUMMARY:
                 half = x.shape[1] // 2
                 level = x.mean(axis=1)

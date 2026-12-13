@@ -21,7 +21,7 @@ class Features(StrEnum):
     RAW = "Исходные"
     SCALE = "Стандартизация"
     LOG = "log1p и стандартизация"
-    SHARES = "Расходы и доли"
+    BASKET = "Покупки и средний чек"
     SUMMARY = "Лаги и статистики"
     LEVEL = "Среднее и тренд"
 
@@ -33,7 +33,7 @@ class Config(BaseModel):
 class StudyConfig(Config):
     seed: int = Field(default=42, ge=0)
     customer_folds: int = Field(default=5, ge=2)
-    customer_test_size: float = Field(default=0.2, gt=0, lt=1)
+    repeat_days: int = Field(default=90, ge=1, le=91)
     history: int = Field(default=8, ge=2)
     week_folds: int = Field(default=3, ge=2)
     horizon_block: PositiveInt = 4

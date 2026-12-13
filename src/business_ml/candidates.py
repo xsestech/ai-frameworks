@@ -13,7 +13,7 @@ from .config import (
 
 def candidates(family: Family, task: Task) -> list[ModelConfig]:
     binary = task == Task.CLASSIFICATION
-    enriched = Features.SHARES if binary else Features.SUMMARY
+    enriched = Features.BASKET if binary else Features.SUMMARY
     match family:
         case Family.KNN:
             transformed = Features.LOG if binary else Features.LEVEL

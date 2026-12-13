@@ -4,8 +4,8 @@ import nbformat
 import numpy as np
 import pytest
 
-from business_ml.config import Task
-from business_ml.data import ROOT
+from business_ml.config import StudyConfig, Task
+from business_ml.data import ROOT, load_customers
 from business_ml.experiment import (
     BASE,
     CLASS_METRICS,
@@ -31,7 +31,9 @@ def test_all_models_have_comparable_results(task):
             for column in ["Признаки", "Параметры"]:
                 assert models.loc[library, column] == models.loc[custom, column]
     if task == Task.CLASSIFICATION:
-        assert (frame[["TN", "FP", "FN", "TP"]].sum(axis=1) == 88).all()
+        labels = load_customers(StudyConfig()).test.y
+        assert (frame["TP"] + frame["FN"] == labels.sum()).all()
+        assert (frame["TN"] + frame["FP"] == len(labels) - labels.sum()).all()
         assert ((frame[columns] >= 0) & (frame[columns] <= 1)).all().all()
     else:
         assert (frame["RMSE"] >= frame["MAE"]).all()

@@ -1,4 +1,5 @@
 from .config import (
+    BoostingConfig,
     Family,
     Features,
     ForestConfig,
@@ -60,4 +61,12 @@ def candidates(family: Family, task: Task) -> list[ModelConfig]:
                 ForestConfig(
                     features=enriched, max_features=0.75, depth=depth, leaf_size=4, trees=60
                 ),
+            ]
+        case Family.BOOSTING:
+            return [
+                BoostingConfig(),
+                BoostingConfig(depth=2),
+                BoostingConfig(depth=2, rate=0.05, trees=160),
+                BoostingConfig(features=enriched, depth=2, rate=0.05, trees=160),
+                BoostingConfig(features=enriched, depth=1, rate=0.1, trees=80),
             ]

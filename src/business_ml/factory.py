@@ -4,6 +4,7 @@ import numpy as np
 from sklearn import ensemble, linear_model, neighbors, tree
 
 from .config import (
+    BoostingConfig,
     ForestConfig,
     KNNConfig,
     LinearConfig,
@@ -11,6 +12,7 @@ from .config import (
     Task,
     TreeConfig,
 )
+from .models.boosting import GradientBoosting
 from .models.forest import RandomForest
 from .models.knn import KNearestNeighbors
 from .models.linear import LinearRegression, LogisticRegression
@@ -38,6 +40,8 @@ class ModelFactory:
                 return LinearRegression(config.ridge)
             case ForestConfig():
                 return RandomForest(self.task, config, self.seed)
+            case BoostingConfig():
+                return GradientBoosting(self.task, config)
             case TreeConfig():
                 return DecisionTree(self.task, config)
             case _:
@@ -70,5 +74,12 @@ class ModelFactory:
         if isinstance(config, ForestConfig):
             model = ensemble.RandomForestClassifier if binary else ensemble.RandomForestRegressor
             return model(n_estimators=config.trees, max_features=config.max_features, **options)
+        if isinstance(config, BoostingConfig):
+            model = (
+                ensemble.GradientBoostingClassifier
+                if binary
+                else ensemble.GradientBoostingRegressor
+            )
+            return model(n_estimators=config.trees, learning_rate=config.rate, **options)
         model = tree.DecisionTreeClassifier if binary else tree.DecisionTreeRegressor
         return model(**options)
